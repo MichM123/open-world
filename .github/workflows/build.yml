@@ -1,0 +1,40 @@
+name: Build Monde Ouvert
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.3
+    env:
+      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
+      GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Créer la clé de signature debug
+        run: |
+          keytool -genkey -v -keystore /tmp/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Importer les ressources du projet
+        run: godot --headless --path . --import || true
+
+      - name: Exporter l'APK Android
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/monde-ouvert.apk
+
+      - name: Exporter l'EXE Windows
+        run: godot --headless --path . --export-debug "Windows Desktop" build/monde-ouvert.exe
+
+      - name: Publier les fichiers compilés
+        uses: actions/upload-artifact@v4
+        with:
+          name: monde-ouvert
+          path: build/
